@@ -1,0 +1,38 @@
+name: reproduce-inputs
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  dict:
+    # GitHub-hosted runner has ~7 GB RAM; only the 33 MB dictionary table is
+    # reproduced here. 2M wiki (4.4 GB table) is rebuilt locally instead.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build standalone generators
+        run: |
+          g++ -O2 -std=gnu++17 -Isrc src/gen_dfa.cpp   -o gen_dfa
+          g++ -O2 -std=gnu++17 -Isrc src/gen_words.cpp -o gen_words
+
+      - name: Rebuild the dictionary table and corpus from text
+        run: |
+          ./gen_dfa --mode words --input data/american-english-large.txt --out real-dict.bin
+          ./gen_words --table real-dict.bin --out real-dict.words --words 20000 --seed 5
+          sha256sum real-dict.bin real-dict.words data/real-dict.bin data/real-dict.words
+          cmp real-dict.bin   data/real-dict.bin
+          cmp real-dict.words data/real-dict.words
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-dict
+          path: |
+            real-dict.bin
+            real-dict.words
+
+# The other tables need topling-ark (suffix DFA) or topling-core
+# (regex_build + real2table-core) and the 2M wiki sample is multi-GB, so
+# they are rebuilt with scripts/reproduce-inputs.sh rather than in CI.

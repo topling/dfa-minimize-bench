@@ -1,0 +1,8 @@
+build/
+logs/
+data/
+lib/*.jar
+*.o
+*.so
+*.exe
+perf.data*

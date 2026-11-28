@@ -1,0 +1,117 @@
+diff --git a/src/nfa/mcclellancompile.cpp b/src/nfa/mcclellancompile.cpp
+index 6ae9558..3d47722 100644
+--- a/src/nfa/mcclellancompile.cpp
++++ b/src/nfa/mcclellancompile.cpp
+@@ -621,8 +621,9 @@ bytecode_ptr<NFA> mcclellanCompile16(dfa_info &info, const CompileContext &cc,
+     u8 alphaShift = info.getAlphaShift();
+     assert(alphaShift <= 8);
+ 
+-    u16 count_real_states;
+-    u16 wide_limit;
++    // 32-bit benchmark variant: state counters can exceed 16 bits.
++    dstate_id_t count_real_states;
++    dstate_id_t wide_limit;
+     if (!allocateFSN16(info, &count_real_states, &wide_limit)) {
+         DEBUG_PRINTF("failed to allocate state numbers, %zu states total\n",
+                      info.size());
+diff --git a/src/nfa/mcsheng_compile.cpp b/src/nfa/mcsheng_compile.cpp
+index fb75e49..06fa84e 100644
+--- a/src/nfa/mcsheng_compile.cpp
++++ b/src/nfa/mcsheng_compile.cpp
+@@ -956,7 +956,7 @@ bool is_cyclic_near(const raw_dfa &raw, dstate_id_t root) {
+ }
+ 
+ static
+-void fill_in_sherman(NFA *nfa, dfa_info &info, UNUSED u16 sherman_limit) {
++void fill_in_sherman(NFA *nfa, dfa_info &info, UNUSED dstate_id_t sherman_limit) {
+     char *nfa_base = (char *)nfa;
+     mcsheng *m = (mcsheng *)getMutableImplNfa(nfa);
+     char *sherman_table = nfa_base + m->sherman_offset;
+@@ -1032,13 +1032,13 @@ bytecode_ptr<NFA> mcshengCompile16(dfa_info &info, dstate_id_t sheng_end,
+                      info.impl_alpha_size);
+     }
+ 
+-    u16 sherman_limit;
++    dstate_id_t sherman_limit;
+     if (!allocateImplId16(info, sheng_end, &sherman_limit)) {
+         DEBUG_PRINTF("failed to allocate state numbers, %zu states total\n",
+                      info.size());
+         return nullptr;
+     }
+-    u16 count_real_states = sherman_limit - sheng_end;
++    dstate_id_t count_real_states = sherman_limit - sheng_end;
+ 
+     auto ri = info.strat.gatherReports(reports, reports_eod, &single, &arb);
+ 
+@@ -1110,7 +1110,7 @@ void fill_in_succ_table_8(NFA *nfa, const dfa_info &info,
+ }
+ 
+ static
+-void fill_in_sherman64(NFA *nfa, dfa_info &info, UNUSED u16 sherman_limit) {
++void fill_in_sherman64(NFA *nfa, dfa_info &info, UNUSED dstate_id_t sherman_limit) {
+     char *nfa_base = (char *)nfa;
+     mcsheng64 *m = (mcsheng64 *)getMutableImplNfa(nfa);
+     char *sherman_table = nfa_base + m->sherman_offset;
+@@ -1186,13 +1186,13 @@ bytecode_ptr<NFA> mcsheng64Compile16(dfa_info&info, dstate_id_t sheng_end,
+                      info.impl_alpha_size);
+     }
+ 
+-    u16 sherman_limit;
++    dstate_id_t sherman_limit;
+     if (!allocateImplId16(info, sheng_end, &sherman_limit)) {
+         DEBUG_PRINTF("failed to allocate state numbers, %zu states total\n",
+                      info.size());
+         return nullptr;
+     }
+-    u16 count_real_states = sherman_limit - sheng_end;
++    dstate_id_t count_real_states = sherman_limit - sheng_end;
+ 
+     auto ri = info.strat.gatherReports(reports, reports_eod, &single, &arb);
+ 
+diff --git a/src/nfa/rdfa.h b/src/nfa/rdfa.h
+index 6b994e4..8955e5c 100644
+--- a/src/nfa/rdfa.h
++++ b/src/nfa/rdfa.h
+@@ -39,7 +39,14 @@
+ 
+ namespace ue2 {
+ 
++// Stock Hyperscan uses u16 (65,535-state ceiling).  Build with
++// -DHS_32BIT_DFA to widen state ids for the benchmark's >65,535-state inputs;
++// symbol_t stays u16 in both variants.
++#ifdef HS_32BIT_DFA
++typedef u32 dstate_id_t;
++#else
+ typedef u16 dstate_id_t;
++#endif
+ typedef u16 symbol_t;
+ 
+ static constexpr symbol_t TOP = 256;
+diff --git a/src/nfa/rdfa_merge.cpp b/src/nfa/rdfa_merge.cpp
+index 2ad8712..48893f3 100644
+--- a/src/nfa/rdfa_merge.cpp
++++ b/src/nfa/rdfa_merge.cpp
+@@ -54,7 +54,8 @@ namespace {
+ 
+ class Automaton_Merge {
+ public:
+-    using StateSet = vector<u16>;
++    // 32-bit build: keep merged state sets in dstate_id_t, not u16.
++using StateSet = vector<dstate_id_t>;
+     using StateMap = ue2_unordered_map<StateSet, dstate_id_t>;
+ 
+     Automaton_Merge(const raw_dfa *rdfa1, const raw_dfa *rdfa2,
+diff --git a/src/nfagraph/ng_haig.cpp b/src/nfagraph/ng_haig.cpp
+index 8054544..165e705 100644
+--- a/src/nfagraph/ng_haig.cpp
++++ b/src/nfagraph/ng_haig.cpp
+@@ -286,7 +286,8 @@ public:
+ 
+ class Automaton_Haig_Merge {
+ public:
+-    using StateSet = vector<u16>;
++    // 32-bit build: Haig merge state sets follow dstate_id_t.
++using StateSet = vector<dstate_id_t>;
+     using StateMap = ue2_unordered_map<StateSet, dstate_id_t>;
+ 
+     explicit Automaton_Haig_Merge(const vector<const raw_som_dfa *> &in)

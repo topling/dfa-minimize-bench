@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DFA 基准表格</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{
+  --bg:#F7F7F4; --surface:#FFFFFF; --fg:#1B1D20; --muted:#62676D;
+  --line:#D9D8D2; --accent:#2F6DB3; --accent-soft:#E7EFF9; --warn:#9B3D8F;
+  --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-head:"Space Grotesk","Inter",sans-serif;
+  --gutter:max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r:max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --surface:#191C20; --fg:#E9E7E1; --muted:#9BA1A8;
+    --line:#2E3338; --accent:#7FB3E8; --accent-soft:#1C2A3A; --warn:#D9A0CF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121417; --surface:#191C20; --fg:#E9E7E1; --muted:#9BA1A8;
+  --line:#2E3338; --accent:#7FB3E8; --accent-soft:#1C2A3A; --warn:#D9A0CF;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font-family:var(--font-body);
+  font-size:15px; line-height:1.55;
+  padding:32px var(--gutter-r) 56px var(--gutter);
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:1080px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
+h1{font-family:var(--font-head);font-size:clamp(28px,4.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);max-width:52ch;margin:6px 0 0}
+section{margin-top:40px}
+section h2{font-family:var(--font-head);font-size:clamp(20px,2.6vw,26px);margin:0 0 4px;letter-spacing:-.01em}
+.hint{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar .spacer{flex:1}
+.btn{
+  font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--line);
+  background:var(--surface);color:var(--fg);border-radius:999px;padding:7px 14px;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s;
+}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;table-layout:fixed}
+caption{text-align:left;color:var(--muted);font-size:12.5px;padding:12px 14px 0}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:right;white-space:nowrap}
+th:last-child,td:last-child{border-right:0}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;width:150px}
+th:not(:first-child),td:not(:first-child){width:calc((100% - 150px)/6)}
+thead th{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--accent-soft)}
+tbody tr:hover td:first-child{background:var(--accent-soft)}
+td.best{font-weight:600;color:var(--accent)}
+td .unit{color:var(--muted);font-size:12px;margin-left:4px}
+.na{color:var(--muted);font-style:italic}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0}
+.note sup{color:var(--warn);font-weight:600}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+@media (max-width:520px){
+  body{padding-top:24px}
+  th,td{padding:9px 11px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+figure { margin: 18px 0 0; }
+figure img { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>DFA 基准表格</h1>
+    <p class="sub">九家实现加 Hyperscan32 实验、相同输入；每张表可在原值与相对 topling 的倍数之间切换。</p>
+  </div>
+</header>
+
+<section id="time">
+  <h2>最小化耗时</h2>
+  <p class="hint">毫秒。相对倍数的基准是同一列的第一行（topling）。</p>
+  <div class="bar"><button class="btn" data-table="time" data-mode="raw" aria-pressed="true">原值</button><button class="btn" data-table="time" data-mode="rel" aria-pressed="false">相对 topling</button></div>
+  <div class="tablewrap"><table id="t-time"></table></div>
+  <figure><img src="article/fig6a-real-time.svg" alt="最小化耗时"></figure>
+  <p class="note">brics 在英文词典上 600 秒未跑完，原值显示为 &gt;600,000。</p>
+</section>
+
+<section id="peak">
+  <h2>峰值额外堆</h2>
+  <p class="hint">最小化调用窗口内的额外堆，MB。相对倍数的基准是同一列的第一行（topling）。</p>
+  <div class="bar"><button class="btn" data-table="peak" data-mode="raw" aria-pressed="true">原值</button><button class="btn" data-table="peak" data-mode="rel" aria-pressed="false">相对 topling</button></div>
+  <div class="tablewrap"><table id="t-peak"></table></div>
+  <figure><img src="article/fig7-peak.svg" alt="峰值额外堆"></figure>
+</section>
+
+<section id="memtime">
+  <h2>内存 × 时间</h2>
+  <p class="hint">MB·seconds。相对倍数的基准是同一列的第一行（topling）。</p>
+  <div class="bar"><button class="btn" data-table="memtime" data-mode="raw" aria-pressed="true">原值</button><button class="btn" data-table="memtime" data-mode="rel" aria-pressed="false">相对 topling</button></div>
+  <div class="tablewrap"><table id="t-memtime"></table></div>
+  <figure><img src="article/fig8-memtime.svg" alt="内存乘时间"></figure>
+</section>
+
+<section id="size">
+  <h2>最小化后尺寸</h2>
+  <p class="hint">字节，按内存结构统计。相对倍数的基准是同一列的第一行（topling graph）；OpenFST 为内存 VectorFst，Lucene/brics 为堆对象，foma 为 struct fsm，MATA 为 NFA，AutomataLib 为 CompactDFA，Hyperscan32 为 raw_dfa。</p>
+  <div class="bar"><button class="btn" data-table="size" data-mode="raw" aria-pressed="true">原值</button><button class="btn" data-table="size" data-mode="rel" aria-pressed="false">相对 topling VM</button></div>
+  <div class="tablewrap"><table id="t-size"></table></div>
+  <figure><img src="article/fig9-size.svg" alt="最小化后尺寸"></figure>
+  <figure><img src="article/fig6b-real-size.svg" alt="每状态字节数"></figure>
+</section>
+
+<section id="match">
+  <h2>整词匹配</h2>
+  <p class="hint">ns/key。相对倍数的基准是同一列的第一行（topling DA）；正则 DFA 没有 DA，倍数留空。</p>
+  <div class="bar"><button class="btn" data-table="match" data-mode="raw" aria-pressed="true">原值</button><button class="btn" data-table="match" data-mode="rel" aria-pressed="false">相对 topling DA</button></div>
+  <div class="tablewrap"><table id="t-match"></table></div>
+  <figure><img src="article/fig10-match.svg" alt="整词匹配耗时"></figure>
+  <figure><img src="article/fig13-matchmem.svg" alt="整词匹配内存"></figure>
+  <figure><img src="article/fig12-matchcost.svg" alt="整词匹配内存乘耗时"></figure>
+</section>
+
+<footer>
+  同一份语料、同一套计时；数据来自 <a href="https://github.com/topling/dfa-minimize-bench">topling/dfa-minimize-bench</a>。匹配取多次运行的最好成绩，波动可达 ±30%。
+</footer>
+</div>
+
+<script>
+const INPUTS = ["公共后缀表","英文词典","中文纠错","标识符","维基标题","正则 DFA"];
+
+const DATA = {
+  time: {
+    decimals: 0, relDecimals: 1, unit: "ms", baseRow: 0,
+    rows: [
+      ["topling",      [5,36,34,204,3849,856]],
+      ["OpenFST",  [171,858,1386,9746,135398,10366]],
+      ["libfsm",   [1194,3853,56164,418260,null,11163]],
+      ["Lucene",   [6009,10283,160534,181863,null,37378]],
+      ["brics",    [30780,600000,null,null,null,null]],
+      ["foma",     [19,190,318,1839,23896,2694]],
+      ["MATA",     [91,591,900,3997,45475,12331]],
+      ["AutomataLib",[504,471,3264,9649,null,2225]],
+      ["Hyperscan32",[2248,3208,17285,420031,null,35627]]
+    ],
+    lb: ["brics"],
+    best: {0:[0,1,2,3,4,5]}
+  },
+  peak: {
+    decimals: 1, relDecimals: 1, unit: "MB", baseRow: 0,
+    rows: [
+      ["topling",      [1.9,7.3,9.1,38.1,460.7,187.7]],
+      ["OpenFST",  [3.8,13.4,18.9,76.2,795.3,643.3]],
+      ["libfsm",   [3.8,15.0,19.9,80.8,null,90.1]],
+      ["Lucene",   [2181.5,1815.0,1705.7,12637.3,null,3211.2]],
+      ["brics",    [1563.1,null,null,null,null,null]],
+      ["foma",     [15.2,55.1,79.5,329.3,3378.9,550.9]],
+      ["MATA",     [14.6,56.2,80.9,360.9,3603.2,3290.6]],
+      ["AutomataLib",[120.1,97.5,546.5,1217.5,null,412.6]],
+      ["Hyperscan32",[361.6,307.4,1790.0,3940.1,null,1008.8]]
+    ],
+    best: {0:[0,1,2,3,4], 2:[5]}
+  },
+  memtime: {
+    decimals: 2, relDecimals: 1, unit: "MB·s", baseRow: 0,
+    rows: [
+      ["topling",      [0.0095,0.263,0.309,7.79,1773.0,160.7]],
+      ["OpenFST",  [0.65,11.5,26.2,742.6,107682.0,6668.7]],
+      ["libfsm",   [4.54,57.8,1118,33795,null,1005.9]],
+      ["Lucene",   [13107,18662,273822,2298200,null,120029]],
+      ["brics",    [48112,null,null,null,null,null]],
+      ["foma",     [0.29,10.5,25.3,605.6,80742.0,1981.0]],
+      ["MATA",     [1.33,33.2,72.8,1443.0,163856.0,44281.0]],
+      ["AutomataLib",[60.5,45.9,1784.0,11748.0,null,1016.0]],
+      ["Hyperscan32",[812.9,986.1,30940.0,1654964.0,null,35940.0]]
+    ],
+    best: {0:[0,1,2,3,4,5]}
+  },
+  size: {
+    decimals: 0, relDecimals: 2, unit: "B", baseRow: 0,
+    rows: [
+      ["topling graph", [204244,932104,1378020,6979096,63893316,96919884]],
+      ["topling LOUDS", [57004,315330,449002,1891475,18205303,null]],
+      ["topling VM",    [138340,738668,1023772,4521236,40088828,5717788]],
+      ["OpenFST",   [1965808,6930240,11769648,74194304,633096448,378888224]],
+      ["libfsm",    [2667968,9714288,15444496,90988464,null,93350480]],
+      ["Lucene",    [460057,2105241,3175017,16348929,null,20631101]],
+      ["brics",     [4881264,null,null,null,null,null]],
+      ["foma",      [429216,1958384,2846784,14205920,129524640,366985344]],
+      ["MATA",      [2878432,12035664,18555984,102263952,937070784,1657001904]],
+      ["AutomataLib",[18383072,6473728,68786632,186002832,null,135286384]],
+      ["Hyperscan32",[11082912,12352832,62363728,248785664,null,147549856]]
+    ],
+    best: {1:[0,1,2,3,4], 2:[5]}
+  },
+  match: {
+    decimals: 1, relDecimals: 2, unit: "ns/key", baseRow: 0,
+    rows: [
+      ["topling DA",   [35.5,23.8,22.9,49.0,102.5,null]],
+      ["topling graph",[64.6,74.4,56.5,89.1,120.1,377.5]],
+      ["topling VM",   [83.3,139.7,107.8,107.5,138.9,203.7]],
+      ["topling LOUDS",[247.0,335.8,288.3,307.6,536.6,null]],
+      ["OpenFST",  [32.0,28.7,25.4,70.9,96.7,89.2]],
+      ["libfsm",   [234.9,229.4,196.8,365.0,null,385.6]],
+      ["Lucene",   [103.6,77.9,93.4,311.7,null,352.0]],
+      ["brics",    [1613.0,null,null,null,null,null]],
+      ["foma",     [29.8,21.0,25.0,57.5,101.8,80.4]],
+      ["MATA",     [314.5,355.2,303.0,577.7,1023.7,1372.4]],
+      ["AutomataLib",[180.8,132.1,143.4,235.2,null,393.3]],
+      ["Hyperscan32",[67.1,49.0,56.4,122.5,null,118.0]]
+    ],
+    best: {0:[2,3], 4:[4], 8:[0,1,5]}
+  }
+};
+
+const fmt = (v, d) => {
+  if (v === null || v === undefined) return '<span class="na">NA</span>';
+  const s = v.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+  return s;
+};
+
+function render(id, mode){
+  const cfg = DATA[id];
+  const table = document.getElementById("t-" + id);
+  const inputs = cfg.inputs || INPUTS;
+  const base = cfg.rows[cfg.baseRow][1];
+  let html = "<thead><tr><th>实现</th>";
+  inputs.forEach(h => html += "<th>" + h + "</th>");
+  html += "</tr></thead><tbody>";
+  cfg.rows.forEach((row, ri) => {
+    html += "<tr><td>" + row[0] + "</td>";
+    row[1].forEach((v, ci) => {
+      let cell;
+      if (mode === "raw") {
+        if (id === "time" && ri === 4 && ci === 0) cell = "&gt;600,000";
+        else if (id === "memtime" && v !== null && v > 0 && v < 0.1) cell = v.toFixed(4);
+        else cell = fmt(v, cfg.decimals);
+      } else {
+        const b = base[ci];
+        if (v === null || b === null || b === 0) cell = '<span class="na">NA</span>';
+        else {
+          const r = v / b;
+          cell = fmt(r, cfg.relDecimals);
+        }
+      }
+      const isBest = cfg.best && cfg.best[ri] && cfg.best[ri].includes(ci) && mode === "raw";
+      html += '<td class="' + (isBest ? "best" : "") + '">' + cell + "</td>";
+    });
+    html += "</tr>";
+  });
+  html += "</tbody>";
+  table.innerHTML = html;
+}
+
+document.querySelectorAll(".btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.table, mode = btn.dataset.mode;
+    document.querySelectorAll('.btn[data-table="' + id + '"]').forEach(b => {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    render(id, mode);
+  });
+});
+
+["time","peak","memtime","size","match"].forEach(id => render(id, "raw"));
+</script>
+</body>
+</html>

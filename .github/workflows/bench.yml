@@ -1,0 +1,93 @@
+name: bench
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: katef/libfsm
+          path: libfsm
+      - uses: actions/checkout@v4
+        with:
+          repository: topling/topling-ark
+          path: topling-ark
+      - uses: actions/checkout@v4
+        with:
+          repository: intel/hyperscan
+          path: hyperscan
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld cmake ragel libboost-dev libaio-dev \
+            zlib1g-dev libbz2-dev liblz4-dev libsnappy-dev libzstd-dev \
+            libgflags-dev libcurl4-gnutls-dev
+
+      - name: Build topling-ark
+        run: |
+          cd topling-ark
+          chmod +x build.sh
+          NO_ASAN=1 ./build.sh
+          LIB=$(find build -path '*/lib_static/libterark-fsa-*-r.a' | head -1)
+          [ -n "$LIB" ] || { echo 'ark lib not found'; exit 1; }
+          DIR=$(dirname "$LIB")
+          ln -sf "$(basename "$LIB")" "$DIR/libterark-fsa-clang-23.0-r.a"
+          CORE=$(find "$DIR" -name 'libterark-core-*-r.a' | head -1)
+          ln -sf "$(basename "$CORE")" "$DIR/libterark-core-clang-23.0-r.a"
+
+      - name: Build hyperscan
+        run: |
+          cmake -S hyperscan -B hyperscan/build -DCMAKE_BUILD_TYPE=Release -DBOOST_ROOT=/usr
+          cmake --build hyperscan/build -j"$(nproc)" --target hs
+
+      - name: Build benchmarks
+        env:
+          LIBFSM_SRC: ${{ github.workspace }}/libfsm
+          ARK: ${{ github.workspace }}/topling-ark
+          ARK_LIB: ${{ github.workspace }}/topling-ark/build/Linux-x86_64-clang-23.0-bmi2-1/lib_static
+          HS: ${{ github.workspace }}/hyperscan
+          BOOST: /usr/include
+        run: |
+          # ARK_LIB above is a guess; point it at the directory that actually exists.
+          ARK_LIB=$(dirname "$(find topling-ark/build -path '*/lib_static/libterark-fsa-*-r.a' | head -1)")
+          export ARK_LIB
+          ./build.sh
+
+      - name: Generate inputs
+        run: |
+          mkdir -p logs
+          ./build/bin/gen_dfa --mode dag    --states 60000  --alpha 4 --seed 11 --out data/ci-dag-60k.bin
+          ./build/bin/gen_dfa --mode random --states 1000000 --alpha 4 --seed 11 --out data/ci-rand-1m.bin
+          for t in data/ci-dag-60k.bin data/ci-rand-1m.bin; do
+            ./build/bin/gen_words --table "$t" --out "${t%.bin}.words" --words 20000 --seed 5
+          done
+
+      - name: Run benchmarks (memory/time bounded)
+        run: |
+          run() {
+            name=$1; shift
+            echo "=== $name" | tee -a logs/ci.log
+            timeout 1200 env LD_PRELOAD=./build/libmemtrack.so "$@" 2>&1 | tee -a logs/ci.log
+            echo "--- $name rc=${PIPESTATUS[0]}" | tee -a logs/ci.log
+          }
+          run libfsm-dag   ./build/bin/bench_libfsm   data/ci-dag-60k.bin --compress --match data/ci-dag-60k.words
+          run openfst-dag  ./build/bin/run_openfst    data/ci-dag-60k.bin --match data/ci-dag-60k.words
+          run ark-dag      ./build/bin/bench_ark      data/ci-dag-60k.bin --alg adfa --compress --match data/ci-dag-60k.words
+          run hyperscan    ./build/bin/bench_hyperscan data/ci-dag-60k.bin --match data/ci-dag-60k.words
+          run libfsm-1m    ./build/bin/bench_libfsm   data/ci-rand-1m.bin --compress --match data/ci-rand-1m.words
+          run openfst-1m   ./build/bin/run_openfst    data/ci-rand-1m.bin --match data/ci-rand-1m.words
+          run ark-1m       ./build/bin/bench_ark      data/ci-rand-1m.bin --compress --match data/ci-rand-1m.words
+          grep -E 'impl=|SIZE|MATCH' logs/ci.log | tee logs/summary.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-bench-logs
+          path: logs/
